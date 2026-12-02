@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Brewventory</title>
+<style>
+body { font-family: Arial; background: #FFF8E7; margin: 0; }
+.header { background: #6F4E37; color: white; padding: 30px; text-align: center; }
+.container { max-width: 1100px; margin: 20px auto; padding: 0 20px; }
+h2 { color: #6F4E37; }
+.stats { display: flex; gap: 15px; margin-bottom: 20px; }
+.stat { background: white; padding: 20px; border-radius: 15px; flex: 1; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+.stat b { font-size: 28px; color: #6F4E37; }
+.box { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 20px; }
+.box input, .box select { padding: 10px; width: 100%; margin: 8px 0; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; }
+.box button { background: #6F4E37; color: white; border: none; padding: 12px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; font-size: 15px; }
+.admin-grid { display: flex; gap: 15px; }
+.admin-grid .box { flex: 1; }
+.menu { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 25px; }
+.card { background: white; border-radius: 15px; padding: 15px; width: 200px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+.stock { font-size: 12px; padding: 5px 8px; border-radius: 20px; display: inline-block; }
+.ok { background: #D4EDDA; color: #155724; } .low { background: #FFF3CD; color: #856404; } .out { background: #F8D7DA; color: #721C24; }
+.price { font-weight: bold; color: #6F4E37; margin: 8px 0; }
+.orders-list { background: white; padding: 20px; border-radius: 15px; margin-top: 20px; }
+.order-item { padding: 10px; border-bottom: 1px solid #eee; }
+.alert { background: #FFF3CD; padding: 15px; border-radius: 10px; margin-bottom: 20px; }
+.category-title { background: #6F4E37; color: white; padding: 12px 18px; border-radius: 10px; margin-top: 25px; }
+</style>
+</head>
+<body>
+<div class="header"><h1>☕ BREWVENTORY</h1><p>Inventory & Order Management System</p></div>
+<div class="container">
+<div class="stats">
+<div class="stat"><div>Total Stock</div><b>{{ total_items }}</b><div>items</div></div>
+<div class="stat"><div>Total Inventory Value</div><b>₱{{ total_value }}</b><div>worth of stock</div></div>
+<div class="stat"><div>Low Stock Alerts</div><b>{{ low_stock|length }}</b><div>items need restock</div></div>
+<div class="stat"><div>Total Orders</div><b>{{ orders|length }}</b><div>orders today</div></div>
+</div>
+{% if low_stock %}
+<div class="alert"><b>⚠️ Low Stock Alert:</b> {% for item in low_stock %}{{ item.name }} ({{ item.stock }} left){% if not loop.last %}, {% endif %}{% endfor %}</div>
+{% endif %}
+<div class="box">
+<h2>📝 Place Your Order</h2>
+<form action="/order" method="POST">
+<label>Your Name:</label>
+<input type="text" name="customer_name" placeholder="Ex: Maria" required>
+<label>Select Your Order:</label>
+<select name="item">
+{% for item in menu %}
+<option value="{{ item.name }}">{{ item.name }} - ₱{{ item.price }} ({{ item.stock }} left)</option>
+{% endfor %}
+</select>
+<button type="submit">Place Order →</button>
+</form>
+</div>
+<h2>📦 Inventory Management</h2>
+<div class="admin-grid">
+<div class="box">
+<h3>➕ Restock Item</h3>
+<form action="/restock" method="POST">
+<label>Select Item:</label>
+<select name="item">{% for item in menu %}<option value="{{ item.name }}">{{ item.name }} - Current: {{ item.stock }}</option>{% endfor %}</select>
+<label>Add Quantity:</label>
+<input type="number" name="quantity" placeholder="Ex: 20" min="1" required>
+<button type="submit">Add Stock</button>
+</form>
+</div>
+<div class="box">
+<h3>✏️ Set Exact Stock</h3>
+<form action="/set_stock" method="POST">
+<label>Select Item:</label>
+<select name="item">{% for item in menu %}<option value="{{ item.name }}">{{ item.name }} - Current: {{ item.stock }}</option>{% endfor %}</select>
+<label>New Stock Count:</label>
+<input type="number" name="new_stock" placeholder="Ex: 50" min="0" required>
+<button type="submit">Update Stock</button>
+</form>
+</div>
+<div class="box">
+<h3>🆕 Add New Item</h3>
+<form action="/add_item" method="POST">
+<input type="text" name="new_name" placeholder="Item Name - Ex: Ube Latte" required>
+<input type="number" name="new_price" placeholder="Price - Ex: 135" required>
+<input type="number" name="new_stock" placeholder="Initial Stock - Ex: 20" required>
+<select name="new_category"><option value="Coffee">Coffee</option><option value="Non-Coffee">Non-Coffee</option><option value="Pastry">Pastry</option></select>
+<button type="submit">Add Item</button>
+</form>
+</div>
+</div>
+
+<h2>✨ Menu & Inventory</h2>
+
+<h3 class="category-title">☕ Coffee</h3>
+<div class="menu">
+{% for item in menu %}
+{% if item.category == "Coffee" %}
+<div class="card">
+<h3>{{ item.name }}</h3>
+<div class="price">₱{{ item.price }}</div>
+{% if item.stock == 0 %}
+<span class="stock out">❌ OUT OF STOCK - 0 left</span>
+{% elif item.stock <= 5 %}
+<span class="stock low">⚠️ LOW STOCK - {{ item.stock }} left</span>
+{% else %}
+<span class="stock ok">✅ In Stock - {{ item.stock }} left</span>
+{% endif %}
+</div>
+{% endif %}
+{% endfor %}
+</div>
+
+<h3 class="category-title">🧋 Non-Coffee</h3>
+<div class="menu">
+{% for item in menu %}
+{% if item.category == "Non-Coffee" %}
+<div class="card">
+<h3>{{ item.name }}</h3>
+<div class="price">₱{{ item.price }}</div>
+{% if item.stock == 0 %}
+<span class="stock out">❌ OUT OF STOCK - 0 left</span>
+{% elif item.stock <= 5 %}
+<span class="stock low">⚠️ LOW STOCK - {{ item.stock }} left</span>
+{% else %}
+<span class="stock ok">✅ In Stock - {{ item.stock }} left</span>
+{% endif %}
+</div>
+{% endif %}
+{% endfor %}
+</div>
+
+<h3 class="category-title">🥐 Pastry</h3>
+<div class="menu">
+{% for item in menu %}
+{% if item.category == "Pastry" %}
+<div class="card">
+<h3>{{ item.name }}</h3>
+<div class="price">₱{{ item.price }}</div>
+{% if item.stock == 0 %}
+<span class="stock out">❌ OUT OF STOCK - 0 left</span>
+{% elif item.stock <= 5 %}
+<span class="stock low">⚠️ LOW STOCK - {{ item.stock }} left</span>
+{% else %}
+<span class="stock ok">✅ In Stock - {{ item.stock }} left</span>
+{% endif %}
+</div>
+{% endif %}
+{% endfor %}
+</div>
+
+<div class="orders-list">
+<h2>🧾 Recent Orders</h2>
+{% if orders %}
+{% for o in orders %}
+<div class="order-item"><b>{{ o.name }}</b> - {{ o.item }} - <b>₱{{ o.price }}</b></div>
+{% endfor %}
+{% else %}
+<p>No orders yet. Be the first to order!</p>
+{% endif %}
+</div>
+</div>
+</body>
+</html>
